@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公众号文章 · 把整个南极装进浏览器</title>
+<style>
+  body { margin: 0; background: #f5f6f7; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .article { max-width: 677px; margin: 0 auto; background: #fff; padding: 32px 20px 48px; color: #333; font-size: 15px; line-height: 1.85; }
+  h1.title { font-size: 22px; line-height: 1.5; margin: 0 0 6px; color: #1a1a1a; font-weight: 700; }
+  .meta { font-size: 13px; color: #999; margin-bottom: 28px; }
+  .lead { color: #444; border-left: 3px solid #3a8fd6; padding-left: 12px; margin-bottom: 26px; }
+  h2 { font-size: 17px; margin: 34px 0 12px; color: #1a1a1a; }
+  h2 .num { color: #3a8fd6; margin-right: 6px; }
+  p { margin: 0 0 14px; }
+  ul { padding-left: 20px; margin: 0 0 16px; }
+  li { margin-bottom: 8px; }
+  .quote { background: #f2f7fb; border-radius: 6px; padding: 12px 14px; color: #3d5b73; font-size: 14px; margin: 16px 0 20px; }
+  .link { color: #3a8fd6; word-break: break-all; }
+  .end { margin-top: 34px; padding-top: 16px; border-top: 1px solid #eee; color: #888; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="article">
+
+  <h1 class="title">把整个南极装进浏览器：一份可以自己“逛”的冰盖地形图</h1>
+  <div class="meta">南极 · 3D 可视化 / 数据来源：REMA v2、BEDMAP3、Quantarctica</div>
+
+  <p class="lead">你有没有想过，从空中俯瞰整个南极大陆，是什么样的？不是一张平面图，而是能转、能放大、能一层层剥开看的那种。</p>
+
+  <p>最近做了一个小项目：用浏览器把南极的冰面地形做成 3D 场景，配上 113 个科考站和 6 条极地探险史路线。不用装软件，打开网页就能看。</p>
+
+  <h2><span class="num">01</span>它是什么</h2>
+  <p>底子是真数据：冰面高程来自 REMA v2，冰下基岩来自 BEDMAP3，专题数据取自 Quantarctica，科考站名录来自 COMNAP。这些原本要 GIS 软件才能打开的数据，被压成纹理，交给 WebGL 实时渲染。</p>
+  <p>结果就是一个可以自由旋转、缩放、飞行的南极冰盖：山脊、冰穹、冰架、海冰都按真实高度起伏，垂直方向还能拉高到 80 倍，把肉眼看不出的坡度放大出来。</p>
+
+  <h2><span class="num">02</span>能做什么</h2>
+  <ul>
+    <li><b>9 种图层</b>：卫星影像、高程分层设色、蓝冰与裸岩、冰下床面，以及冰流速、冰厚、积累率、冰面温度、冰架范围。</li>
+    <li><b>任意对比</b>：两种图层用滑杆混合，比如影像叠高程，一眼看出哪里是平地、哪里是山脉。</li>
+    <li><b>6 个视角</b>：全景、横贯山脉、罗斯冰架、威德尔海、东南极高原、南极点，一键飞过去。</li>
+    <li><b>113 个科考站</b>：按国家、常年站、夏季站筛选，点一下看建站年份、海拔和驻站规模。</li>
+    <li><b>6 条探险路线</b>：阿蒙森、斯科特、沙克尔顿两次远征、伯德飞行、富克斯横穿，时间轴可以回放。</li>
+    <li><b>小工具</b>：探针读任意点的高程，两点测距，还能拉出海拔剖面。</li>
+  </ul>
+
+  <h2><span class="num">03</span>一个有意思的细节</h2>
+  <p>斯科特比阿蒙森晚了 34 天到极点。在场景里把两条路线同时打开，就能看出差距在哪：阿蒙森走鲸湾、翻阿克塞尔·海伯格冰川，直线更短；斯科特经罗斯冰架和比尔德莫尔冰川，路更长、补给更远。</p>
+  <p>这些不是画在平面图上的一根线，而是贴着真实地形起伏铺在冰面上的轨迹。</p>
+  <div class="quote">顺着路线飞行的时候，会突然意识到：一百年前，人是靠狗拉雪橇和脚走过的这些坡。</div>
+
+  <h2><span class="num">04</span>关于加载速度</h2>
+  <p>第一版把所有地形数据塞进一个文件，首次打开要下载十几 MB，等得人心焦。后来把图片从代码里拆出来、换成高压缩格式，再加上并行下载和真实进度条，首屏体积压到 5.6 MB，高程图还是无损的。现在打开页面，进度条是实打实往前走，不再干等。</p>
+
+  <h2><span class="num">05</span>怎么看</h2>
+  <p>浏览器打开（桌面端体验最好，支持鼠标拖拽与滚轮缩放）：</p>
+  <p class="link">https://37p2f4b4dtpieoss66n.traesite.cn</p>
+  <p>建议顺序：先点「全景」看整体，再切「高程」看分层，最后打开「时间轴」跟着阿蒙森走一遍。</p>
+
+  <p class="end">数据：REMA v2 · BEDMAP3 · Quantarctica · COMNAP v3.3.0 ｜ 投影：EPSG:3031</p>
+
+</div>
+</body>
+</html>

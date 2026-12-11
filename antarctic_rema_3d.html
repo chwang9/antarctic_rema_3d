@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>南极冰面地形 · 科考站与探险史</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="vignette"></div>
+<div id="labels"></div>
+
+<div id="title" class="panel">
+  <svg id="brandMark" viewBox="0 0 40 40" aria-hidden="true">
+    <defs>
+      <linearGradient id="bmG" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#a8ecff"/><stop offset="1" stop-color="#5fe0bb"/>
+      </linearGradient>
+    </defs>
+    <circle cx="20" cy="20" r="18" fill="none" stroke="rgba(146,196,226,.26)" stroke-width=".9"/>
+    <circle cx="20" cy="20" r="13.2" fill="none" stroke="rgba(146,196,226,.15)" stroke-width=".9" stroke-dasharray="2 3.2"/>
+    <path d="M20 5.6 L24.2 17 L20 14.4 L15.8 17 Z" fill="url(#bmG)"/>
+    <path d="M20 34.4 L15.8 23 L20 25.6 L24.2 23 Z" fill="rgba(146,196,226,.30)"/>
+    <circle cx="20" cy="20" r="1.9" fill="url(#bmG)"/>
+  </svg>
+  <div class="tbox">
+    <h1>南极冰面地形<em>·</em>科考站与探险史</h1>
+    <p>REMA v2 + BEDMAP3<i>·</i>EPSG:3031<i>·</i>垂直夸大 <b id="titleVert">40</b>×<i>·</i>1–6 视角<i>·</i>R 复位</p>
+  </div>
+  <a id="repoLink" href="https://github.com/chwang9/antarctic_rema_3d" target="_blank" rel="noopener noreferrer" title="在 GitHub 上查看本项目源码">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+    <span>源码</span>
+  </a>
+</div>
+
+<div id="views" class="panel">
+  <button data-view="all">全景</button>
+  <button data-view="tam">横贯山脉</button>
+  <button data-view="ross">罗斯冰架</button>
+  <button data-view="weddell">威德尔海</button>
+  <button data-view="dome">东南极高原</button>
+  <button data-view="pole">南极点</button>
+</div>
+
+<div id="layers" class="panel">
+  <div class="lhead">图层<span>LAYERS</span></div>
+  <div class="modes m-base">
+    <button class="mode on" data-mode="0" title="卫星影像">影像</button>
+    <button class="mode" data-mode="1" title="高程分层设色 + 200 m 等高线">高程</button>
+    <button class="mode" data-mode="2" title="蓝冰与裸岩分类">蓝冰</button>
+    <button class="mode" data-mode="3" title="BEDMAP3 冰下床面">冰下</button>
+  </div>
+  <div class="lsep">专题图层<span>QUANTARCTICA</span></div>
+  <div class="modes m-theme">
+    <button class="mode" data-mode="4">冰流速</button>
+    <button class="mode" data-mode="5">冰厚</button>
+    <button class="mode" data-mode="6">积累率</button>
+    <button class="mode" data-mode="7">冰面温度</button>
+    <button class="mode" data-mode="8">冰架范围</button>
+  </div>
+  <div class="lsep">图层对比<span>COMPARE</span></div>
+  <div class="cmp">
+    <select id="cmpMode" title="选择用于叠加对比的图层">
+      <option value="">关闭对比</option>
+      <option value="0">影像</option>
+      <option value="1">高程分层</option>
+      <option value="2">蓝冰裸岩</option>
+      <option value="3">冰下地形</option>
+      <option value="4">冰流速</option>
+      <option value="5">冰厚</option>
+      <option value="6">积累率</option>
+      <option value="7">冰面温度</option>
+      <option value="8">冰架范围</option>
+    </select>
+    <div class="cmprow"><input type="range" id="cmpBlend" min="0" max="100" value="55" disabled><span id="cmpVal">55%</span></div>
+  </div>
+  <div class="lsep">地形显示<span>TERRAIN</span></div>
+  <label class="row"><span class="ename">垂直夸大</span><input type="range" id="vertRange" min="10" max="80" step="1" value="40" class="vrange"><span class="cnt" id="vertVal">40×</span></label>
+  <div class="tgwrap">
+    <label class="row"><input type="checkbox" id="tgStations" checked><span class="ename">科考站</span><span class="cnt">113</span></label>
+    <label class="row"><input type="checkbox" id="tgMarks" checked><span class="ename">地标</span><span class="cnt">12</span></label>
+    <label class="row"><input type="checkbox" id="tgCircle" checked><span class="ename">南极圈</span><span class="cnt">66.56°</span></label>
+    <label class="row"><input type="checkbox" id="tgGrid" checked><span class="ename">经纬网</span><span class="cnt">5°/30°</span></label>
+  </div>
+</div>
+
+<div id="stations" class="panel">
+  <div class="shead">
+    <span class="stitle">科考站名录<span>STATIONS</span></span>
+    <span class="scnt" id="stCount"></span>
+    <button class="stoggle" id="stToggle" title="收起 / 展开">▾</button>
+  </div>
+  <div class="sbody">
+    <div class="sfilter">
+      <input type="search" id="stSearch" placeholder="搜索站名 / 中文名 / 国家（回车定位）" autocomplete="off">
+      <div class="chips">
+        <button class="chip on" data-quick="all">全部</button>
+        <button class="chip" data-quick="year">常年站</button>
+        <button class="chip" data-quick="season">夏季站</button>
+        <button class="chip" data-quick="china">中国</button>
+      </div>
+      <select id="stFilter" title="按国家筛选"></select>
+    </div>
+    <div id="stList"></div>
+  </div>
+</div>
+
+<div id="compass" class="panel">
+  <svg id="compassDial" viewBox="0 0 68 68" aria-label="指北针">
+    <circle cx="34" cy="34" r="27" fill="none" stroke="#8aa3b4" stroke-width="1.1"/>
+    <circle cx="34" cy="34" r="21.5" fill="none" stroke="#4a6375" stroke-width="0.8"/>
+    <path d="M34 7 L30.6 17.5 L34 14.6 L37.4 17.5 Z" fill="#e6f0f7"/>
+    <path d="M34 61 L30.6 50.5 L34 53.4 L37.4 50.5 Z" fill="#8aa3b4"/>
+    <line x1="7" y1="34" x2="12.5" y2="34" stroke="#8aa3b4" stroke-width="1.1"/>
+    <line x1="55.5" y1="34" x2="61" y2="34" stroke="#8aa3b4" stroke-width="1.1"/>
+    <text x="34" y="11" font-size="8.5" fill="#e6f0f7" text-anchor="middle" font-family="Segoe UI, sans-serif">N</text>
+  </svg>
+</div>
+
+<div id="legend" class="panel">
+  <div id="legendTitle">冰面高程</div>
+  <div id="legendBar"></div>
+  <div id="legendLabels"><span>0</span><span>500</span><span>1100</span><span>1800</span><span>2600</span><span>3300</span><span>4090 m</span></div>
+</div>
+
+<div id="timeline" class="panel">
+  <div class="tlhead"><span>探险时间轴<span>TIMELINE</span></span><span class="tlhint">点击节点回放路线</span></div>
+  <div class="tltrack" id="tlTrack"></div>
+  <div class="tllist" id="tlList"></div>
+</div>
+
+<div id="tools" class="panel">
+  <button id="toolProbe" title="点击冰面读取经纬度与高程">探针</button>
+  <button id="toolMeasure" title="依次点击两点测量地表距离">测距</button>
+  <button id="toolClear" title="清除探针与测距标记">清除</button>
+  <div id="measureOut"></div>
+</div>
+
+<div id="mtools" class="panel">
+  <button data-sheet="views">视角</button>
+  <button data-sheet="routes">路线</button>
+  <button id="mProbe">探针</button>
+  <button id="mMeasure">测距</button>
+  <button id="mClear">清除</button>
+</div>
+<div id="msheet" class="panel"><div id="msheetBody"></div></div>
+
+<div id="scale" class="panel"><div id="scalebar"></div><div id="scaleLabel">500 km</div></div>
+<div id="source" class="panel">地形：REMA v2 · 冰下：BEDMAP3 · 专题：Quantarctica（MEaSUREs · BEDMAP2 · ALBMAP）· 站点：COMNAP v3.3.0 · 路线：据史料整理</div>
+
+<div id="info" class="panel">
+  <button id="infoClose" title="关闭">×</button>
+  <div id="infoKind"></div>
+  <div id="infoName"></div>
+  <div id="infoSub"></div>
+  <div id="infoResult" style="display:none"></div>
+  <div id="infoRows"></div>
+  <div id="infoSummary" style="display:none"></div>
+  <ul id="wpList" style="display:none"></ul>
+  <div id="profile" style="display:none"></div>
+</div>
+
+<div id="tooltip"></div>
+<div id="loading">
+  <div class="ldwrap">
+    <div class="ldmark"><i></i></div>
+    <div id="loadText">正在载入南极数据…</div>
+    <div class="lbar"><i id="loadFill"></i></div>
+    <div id="loadSub">首次载入约 4.5 MB 地形与专题数据（并行加载）</div>
+  </div>
+</div>
+
+<script src="three.min.js"></script>
+<script src="orbit-controls.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
