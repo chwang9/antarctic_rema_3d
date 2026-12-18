@@ -903,6 +903,13 @@
           "  float s = 0.0, a = 0.5;",
           "  for (int i = 0; i < 2; i++) { s += a * seaNoise(p); p = p * 2.03 + 11.3; a *= 0.5; }",
           "  return s;",
+          "}",
+          // 单组方向涌浪：叠加一次二阶谐波，波峰更尖、波谷更平（Stokes 波的低开销近似）
+          "vec3 seaWave(vec2 P, vec2 dir, float k, float spd, float amp, float sharp, float t) {",
+          "  float th = dot(P, dir) * k + t * spd;",
+          "  float h = amp * (cos(th) + sharp * cos(2.0 * th));",
+          "  float g = -amp * (sin(th) + 2.0 * sharp * sin(2.0 * th)) * k;",
+          "  return vec3(h, g * dir);",
           "}"
         ].join("\n"))
         .replace("#include <map_fragment>", [
@@ -915,63 +922,89 @@
           "vec2 seaUV = seaP / uWorld + 0.5;",
           "vec2 seaOut = max(abs(seaP) - uWorld * 0.5, vec2(0.0));",
           "float seaShore = texture2D(uShore, clamp(seaUV, 0.0, 1.0)).r * uShoreMax + length(seaOut);",
-          // 距离分层：近处细节全开，远处逐级收敛，避免高频噪声在远处闪烁
+          // 距离分层：近处细节全开，远处逐级收敛成一层光滑的远端光泽，避免高频噪声闪烁
           "float seaNear = 1.0 - smoothstep(620.0, 2200.0, seaDist);",
           "float seaMid = 1.0 - smoothstep(1500.0, 5000.0, seaDist);",
-          // 四组方向涌浪的相位与解析梯度
-          "float p1 = dot(seaP, vec2(0.881, 0.473)) * 0.024 + seaT * 0.42;",
-          "float p2 = dot(seaP, vec2(-0.402, 0.916)) * 0.042 + seaT * 0.63;",
-          "float p3 = dot(seaP, vec2(0.663, -0.749)) * 0.075 + seaT * 0.94;",
-          "float p4 = dot(seaP, vec2(-0.928, -0.373)) * 0.142 + seaT * 1.41;",
-          "float a1 = 1.0, a2 = 0.74, a3 = 0.52, a4 = 0.34;",
-          "float seaH = sin(p1) * a1 + sin(p2) * a2 + sin(p3) * a3 * seaMid + sin(p4) * a4 * seaNear;",
+          "float seaFar = smoothstep(2800.0, 7200.0, seaDist);",
+          // 高频细节的可见范围更小：波长跌到几个像素时先淡出，避免掠射角下的块状摩尔纹
+          "float seaDetail = 1.0 - smoothstep(200.0, 900.0, seaDist);",
+          // 风场：极地东风缓慢摆动；阵风团让细纹成片强弱（cat's paw）
+          "float windA = 0.62 + 0.10 * sin(seaT * 0.017);",
+          "vec2 windDir = normalize(vec2(cos(windA), sin(windA)));",
+          "float gustN = seaNoise(seaP * 0.0055 + vec2(seaT * 0.0035, -seaT * 0.0025));",
+          "float seaGust = mix(0.70, 1.18, smoothstep(0.26, 0.76, gustN));",
+          // 六组方向涌浪：低频决定大形，高频只给近处；整体振幅随阵风团轻微起伏
+          "vec3 w;",
+          "float wAmp = 0.94 + 0.12 * gustN;",
+          "float seaH = 0.0;",
           "vec2 seaG = vec2(0.0);",
-          "seaG += cos(p1) * a1 * vec2(0.881, 0.473) * 0.024;",
-          "seaG += cos(p2) * a2 * vec2(-0.402, 0.916) * 0.042 * seaMid;",
-          "seaG += cos(p3) * a3 * vec2(0.663, -0.749) * 0.075 * seaMid;",
-          "seaG += cos(p4) * a4 * vec2(-0.928, -0.373) * 0.142 * seaNear;",
-          // 高频风纹：噪声梯度作为法线微扰，近处才有
-          "vec2 seaNq = seaP * 0.10 + vec2(seaT * 0.055, -seaT * 0.042);",
-          "float seaN0 = seaNoise(seaNq);",
-          "vec2 seaGN = vec2(seaNoise(seaNq + vec2(0.3, 0.0)) - seaN0, seaNoise(seaNq + vec2(0.0, 0.3)) - seaN0) * 0.8 * seaNear;",
-          "vec3 seaN = normalize(vec3(-(seaG * 2.4 + seaGN), 1.0));",
+          // 相位扭曲：低频噪声把波脊弯折，打散多组正弦叠加出来的规则菱形网格
+          "vec2 warpP = seaP + (vec2(seaNoise(seaP * 0.012 + vec2(1.7, 9.2)), seaNoise(seaP * 0.012 + vec2(8.3, 2.9))) - 0.5) * 96.0;",
+          "w = seaWave(warpP, vec2(0.881, 0.473), 0.0235, 0.38, 1.00 * wAmp, 0.20, seaT); seaH += w.x; seaG += w.yz;",
+          "w = seaWave(warpP, vec2(-0.402, 0.916), 0.0402, 0.57, 0.72 * wAmp, 0.24, seaT); seaH += w.x; seaG += w.yz;",
+          "w = seaWave(warpP, vec2(0.176, -0.984), 0.0312, 0.47, 0.55 * wAmp, 0.22, seaT); seaH += w.x; seaG += w.yz;",
+          "w = seaWave(warpP, vec2(0.663, -0.749), 0.0715, 0.83, 0.44 * seaMid, 0.28, seaT); seaH += w.x; seaG += w.yz;",
+          "w = seaWave(warpP, vec2(-0.928, -0.373), 0.134, 1.27, 0.22 * seaDetail, 0.32, seaT); seaH += w.x; seaG += w.yz;",
+          "w = seaWave(warpP, vec2(0.318, 0.948), 0.212, 1.71, 0.10 * seaDetail, 0.34, seaT); seaH += w.x; seaG += w.yz;",
+          "w = seaWave(warpP, vec2(-0.652, 0.758), 0.352, 2.23, 0.050 * seaDetail, 0.36, seaT); seaH += w.x; seaG += w.yz;",
+          // 风纹：顺风向拉长的噪声梯度，阵风团调制振幅；像素足迹变大时淡出，避免摩尔纹
+          "vec2 windPerp = vec2(-windDir.y, windDir.x);",
+          "vec2 rq = vec2(dot(seaP, windDir) * 0.075, dot(seaP, windPerp) * 0.195) + vec2(seaT * 0.055, 0.0);",
+          "float r0 = seaNoise(rq);",
+          "vec2 ripple = vec2(seaNoise(rq + vec2(0.5, 0.0)) - r0, seaNoise(rq + vec2(0.0, 0.5)) - r0);",
+          "vec2 rq2 = rq * 2.7 + vec2(3.7, 1.9);",
+          "float r1 = seaNoise(rq2);",
+          "vec2 ripple2 = vec2(seaNoise(rq2 + vec2(0.5, 0.0)) - r1, seaNoise(rq2 + vec2(0.0, 0.5)) - r1);",
+          "float rippleFade = seaDetail;",
+          "float rippleFade2 = 1.0 - smoothstep(120.0, 600.0, seaDist);",
+          "vec2 seaSlope = seaG * 2.20 + (ripple * 0.42 * rippleFade + ripple2 * 0.18 * rippleFade2) * seaGust;",
+          "vec3 seaN = normalize(vec3(-seaSlope, 1.0));",
           // 水色：近岸偏青的浅水 → 深海近墨（数值按显示空间取，和天穹/雾色同一套）
-          "vec3 cShal = vec3(0.115, 0.245, 0.260);",
-          "vec3 cMid = vec3(0.052, 0.118, 0.180);",
-          "vec3 cDeep = vec3(0.022, 0.052, 0.092);",
+          "vec3 cShal = vec3(0.100, 0.230, 0.250);",
+          "vec3 cMid = vec3(0.042, 0.102, 0.165);",
+          "vec3 cDeep = vec3(0.022, 0.050, 0.090);",
           "float seaDep = smoothstep(5.0, 90.0, seaShore);",
           "vec3 seaBody = mix(cShal, cMid, smoothstep(0.0, 0.30, seaDep));",
           "seaBody = mix(seaBody, cDeep, smoothstep(0.30, 1.0, seaDep));",
           // 大尺度洋流色块 + 涌浪明暗
-          "float seaCur = seaFbm(seaP * 0.0085 + vec2(seaT * 0.0030, -seaT * 0.0018));",
-          "seaBody *= 0.82 + seaCur * 0.42;",
-          "seaBody *= 1.0 + seaH * 0.045;",
-          // 天空反射：与天穹同一套地平线渐变（地平线即雾色 #102436），月晕一并反射
+          "float seaCur = seaFbm(seaP * 0.0085 + windDir * (seaT * 0.0025));",
+          "seaBody *= 0.86 + seaCur * 0.34;",
+          "seaBody *= 1.0 + seaH * 0.05;",
+          // 逆光浪峰：光在浪背后时透出一点冷光，浪脊不再是一条死线
+          "float seaBack = pow(clamp(dot(-seaV, uMoonDir), 0.0, 1.0), 3.0);",
+          "seaBody += vec3(0.020, 0.062, 0.078) * smoothstep(0.15, 0.95, seaH) * seaBack;",
+          // 天空反射：与天穹同一套地平线渐变（地平线即雾色 #102436），加一条地平线亮带与月晕
           "vec3 seaR = reflect(-seaV, seaN);",
           "float seaEl = clamp(seaR.z, 0.0, 1.0);",
           "vec3 seaSky = mix(vec3(0.060, 0.135, 0.205), vec3(0.038, 0.095, 0.150), smoothstep(0.0, 0.10, seaEl));",
           "seaSky = mix(seaSky, vec3(0.018, 0.048, 0.082), smoothstep(0.10, 0.34, seaEl));",
           "seaSky = mix(seaSky, vec3(0.010, 0.022, 0.038), smoothstep(0.34, 0.85, seaEl));",
+          "seaSky += vec3(0.030, 0.055, 0.078) * exp(-seaEl * 8.0);",
           "float seaMoonR = max(dot(seaR, uMoonDir), 0.0);",
-          "seaSky += vec3(0.24, 0.32, 0.42) * pow(seaMoonR, 16.0) * 0.85;",
+          "seaSky += vec3(0.24, 0.32, 0.42) * pow(seaMoonR, 18.0) * 0.80;",
           // 菲涅尔：掠射看天、垂直看水
           "float seaNdV = clamp(dot(seaN, seaV), 0.0, 1.0);",
           "float seaF = 0.02 + 0.98 * pow(1.0 - seaNdV, 5.0);",
-          "vec3 seaCol = mix(seaBody, seaSky, seaF * 0.90);",
-          // 月路：宽晕铺路，窄晕碎金；碎金用已有的风纹噪声打散，省一次采样
+          "vec3 seaCol = mix(seaBody, seaSky, seaF * 0.92);",
+          // 月路：宽晕铺路 + 碎金；近处锐利、远处展宽，碎金用风纹噪声撒开
           "vec3 seaHv = normalize(seaV + uMoonDir);",
           "float seaNH = max(dot(seaN, seaHv), 0.0);",
-          "float seaSheen = pow(seaNH, 34.0);",
-          "float seaGlint = pow(seaNH, 460.0);",
-          "float seaSpark = smoothstep(0.45, 0.95, seaN0);",
-          "seaCol += vec3(0.26, 0.34, 0.45) * seaSheen * 0.32 * seaMid;",
-          "seaCol += vec3(0.74, 0.84, 0.98) * seaGlint * (0.45 + 0.55 * seaSpark) * seaMid;",
+          "float seaSheen = pow(seaNH, 26.0);",
+          "float seaGlint = pow(seaNH, mix(70.0, 640.0, seaNear));",
+          "float seaSpark = smoothstep(0.52, 0.96, r0) * (0.35 + 0.65 * seaGust);",
+          "seaCol += vec3(0.26, 0.34, 0.45) * seaSheen * 0.30 * (1.0 - seaFar * 0.55);",
+          "seaCol += vec3(0.76, 0.85, 0.99) * seaGlint * (0.40 + 1.10 * seaSpark) * (1.0 - seaFar * 0.60);",
+          // 开阔洋面的白浪：浪脊够陡时才翻白，再被噪声打碎
+          "float capTex = seaFbm(seaP * 0.30 + windDir * (seaT * 0.05) + vec2(3.1, 7.7));",
+          "float cap = smoothstep(0.36, 0.62, length(seaSlope) * (0.60 + 0.55 * seaGust) + (capTex - 0.5) * 0.14);",
+          "cap *= smoothstep(0.40, 0.72, gustN) * (0.30 + 0.70 * smoothstep(0.45, 0.80, capTex)) * (1.0 - seaFar) * 0.6;",
           // 拍岸浪花：噪声扰动岸线 + 缓慢潮涌脉冲，贴岸一圈白沫
-          "float seaFoamN = seaFbm(seaP * 0.26 + vec2(seaT * 0.05, -seaT * 0.034));",
-          "float seaSurf = 1.0 - smoothstep(0.35, 2.9, seaShore + (seaFoamN - 0.5) * 3.6);",
+          "float seaFoamN = seaFbm(seaP * 0.26 + windDir * (seaT * 0.05));",
+          "float seaSurf = 1.0 - smoothstep(0.35, 3.0, seaShore + (seaFoamN - 0.5) * 3.8);",
           "float seaPulse = 0.55 + 0.45 * sin(seaT * 0.5 + seaShore * 0.5);",
-          "seaSurf *= seaPulse * mix(0.65, smoothstep(0.20, 0.80, seaNoise(seaP * 1.15 + vec2(seaT * 0.09, 0.0))), seaNear);",
-          "seaCol += vec3(0.64, 0.74, 0.82) * seaSurf * 0.9;",
+          "seaSurf *= seaPulse * mix(0.68, smoothstep(0.18, 0.80, seaNoise(seaP * 1.15 + vec2(seaT * 0.09, 0.0))), seaNear);",
+          "vec3 seaFoamCol = vec3(0.66, 0.75, 0.83);",
+          "seaCol = mix(seaCol, seaFoamCol, clamp(seaSurf * 0.92 + cap, 0.0, 0.92));",
           "diffuseColor.rgb = seaCol;"
         ].join("\n"));
     };

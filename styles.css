@@ -612,7 +612,7 @@ body {
 }
 
 /* ---------- 窄屏 / 移动端 ---------- */
-@media (max-width: 1400px) {
+@media (max-width: 1660px) {
   #views { top: 84px; }
 }
 @media (max-width: 1360px) {
